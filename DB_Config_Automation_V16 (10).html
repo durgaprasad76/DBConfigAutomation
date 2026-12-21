@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DB Config Automation</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:#f4f6fa; --surface:#fff; --surface2:#f0f2f7; --border:#dde1eb; --border2:#c8cedd;
+    --accent:#2563eb; --accent-light:#eff4ff; --accent2:#0ea47a; --accent2-light:#edfaf5;
+    --warn:#d97706; --warn-light:#fffbeb; --danger:#dc2626; --danger-light:#fef2f2;
+    --text:#111827; --text2:#374151; --muted:#6b7280;
+    --green:#059669; --green-light:#ecfdf5;
+    --purple:#7c3aed; --purple-light:#f5f3ff;
+    --orange:#ea580c; --orange-light:#fff7ed;
+    --mono:'JetBrains Mono',monospace; --sans:'Inter',sans-serif;
+    --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.04); --radius:10px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;}
+
+  .app-layout{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;}
+  .form-panel{padding:28px 24px 80px;overflow-y:auto;border-right:1px solid var(--border);background:var(--bg);}
+  .preview-panel{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--border);}
+
+  .preview-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);background:var(--surface2);flex-shrink:0;gap:10px;}
+  .preview-title{font-family:var(--mono);font-size:10px;color:var(--accent2);letter-spacing:.1em;text-transform:uppercase;font-weight:600;display:flex;align-items:center;gap:7px;white-space:nowrap;}
+  .preview-dot{width:7px;height:7px;background:var(--accent2);border-radius:50%;animation:blink 2s infinite;display:inline-block;flex-shrink:0;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+  .preview-filename{font-family:var(--mono);font-size:10px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:3px 9px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .dl-btn{padding:5px 12px;background:#059669;border:none;border-radius:6px;color:#fff;font-family:var(--mono);font-size:10px;font-weight:700;cursor:pointer;transition:background .15s;white-space:nowrap;}
+  .dl-btn:hover{background:#047857;}
+  .xml-preview{flex:1;overflow-y:auto;padding:16px 18px;font-family:var(--mono);font-size:11px;line-height:1.75;color:var(--text2);white-space:pre;tab-size:2;background:#fff;}
+  .xml-preview .xt{color:#2563eb;} .xml-preview .xv{color:#059669;} .xml-preview .xc{color:#6b7280;font-style:italic;} .xml-preview .xa{color:#d97706;}
+  .xml-preview::-webkit-scrollbar{width:4px;} .xml-preview::-webkit-scrollbar-track{background:#f0f2f7;} .xml-preview::-webkit-scrollbar-thumb{background:#c8cedd;border-radius:2px;}
+
+  header{margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--border);}
+  .app-badge{display:inline-flex;align-items:center;gap:6px;background:var(--accent-light);border:1px solid rgba(37,99,235,.2);border-radius:20px;padding:4px 12px;font-size:11px;color:var(--accent);font-family:var(--mono);letter-spacing:.05em;font-weight:600;margin-bottom:10px;}
+  header h1{font-size:24px;font-weight:800;color:var(--text);letter-spacing:-.02em;}
+  header h1 em{font-style:normal;color:var(--accent);}
+  header p{color:var(--muted);font-size:12px;margin-top:3px;}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow);}
+  .card-header{display:flex;align-items:center;gap:9px;margin-bottom:14px;}
+  .card-num{width:22px;height:22px;background:var(--accent);color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;}
+  .card-title{font-size:13px;font-weight:700;color:var(--text);}
+  .card-sub{font-size:10px;color:var(--muted);margin-left:auto;font-family:var(--mono);background:var(--surface2);padding:2px 8px;border-radius:4px;}
+
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+  .form-row.single{grid-template-columns:1fr;} .form-row.triple{grid-template-columns:1fr 1fr 1fr;}
+  .form-group{display:flex;flex-direction:column;gap:5px;}
+  .fl{font-size:10px;font-weight:600;color:var(--text2);letter-spacing:.04em;text-transform:uppercase;}
+  .fl .req{color:var(--danger);}
+  input[type=text],input[type=email],input[type=number],select{background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:7px;padding:7px 11px;font-family:var(--mono);font-size:12px;transition:border-color .15s,box-shadow .15s;outline:none;width:100%;}
+  input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.1);background:#fff;}
+  input::placeholder{color:#9ca3af;} select option{background:#fff;color:var(--text);}
+
+  .env-toggle{display:flex;gap:7px;}
+  .env-btn{flex:1;padding:7px;border:1.5px solid var(--border);background:var(--surface2);color:var(--muted);border-radius:7px;cursor:pointer;font-family:var(--mono);font-size:11px;text-align:center;transition:all .15s;font-weight:600;}
+  .env-btn.active-qa{border-color:var(--warn);color:var(--warn);background:var(--warn-light);}
+  .env-btn.active-prod{border-color:var(--green);color:var(--green);background:var(--green-light);}
+
+  .equip-row{display:flex;flex-wrap:wrap;gap:7px;}
+  .equip-chip{display:flex;align-items:center;gap:5px;background:var(--surface2);border:1.5px solid var(--border);border-radius:7px;padding:5px 10px;cursor:pointer;transition:all .15s;user-select:none;}
+  .equip-chip input[type=checkbox]{width:13px;height:13px;accent-color:var(--accent);cursor:pointer;}
+  .equip-chip:has(input:checked){border-color:var(--accent);background:var(--accent-light);}
+  .equip-chip span{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--text2);}
+  .add-custom-btn{padding:5px 10px;border:1.5px dashed var(--border2);background:transparent;border-radius:7px;color:var(--muted);cursor:pointer;font-family:var(--mono);font-size:11px;transition:all .15s;font-weight:500;}
+  .add-custom-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-light);}
+
+  .custom-item{display:flex;align-items:center;gap:5px;background:var(--purple-light);border:1.5px solid rgba(124,58,237,.2);border-radius:7px;padding:4px 9px;}
+  .custom-item input{border:none;background:transparent;padding:2px 3px;font-family:var(--mono);font-size:11px;outline:none;}
+  .custom-item input:focus{box-shadow:none;}
+  .custom-lbl{font-family:var(--mono);font-size:9px;color:var(--purple);font-weight:700;text-transform:uppercase;}
+  .custom-rm{background:none;border:none;color:var(--danger);cursor:pointer;font-size:13px;line-height:1;padding:0 2px;opacity:.5;transition:opacity .15s;}
+  .custom-rm:hover{opacity:1;}
+
+  /* X6 sub-type chips */
+  .x6-chips{display:flex;flex-wrap:wrap;gap:4px;}
+  .x6-chip{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600;cursor:pointer;border:1.5px solid var(--border);background:var(--surface2);color:var(--muted);transition:all .15s;font-family:var(--mono);user-select:none;}
+  .x6-chip:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-light);}
+  .x6-chip-on{border-color:var(--accent);background:var(--accent-light);color:var(--accent);}
+
+  /* Status table */
+  .status-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+  .status-table th{text-align:left;padding:7px 9px;color:var(--muted);font-weight:600;border-bottom:1.5px solid var(--border);font-size:9px;letter-spacing:.07em;text-transform:uppercase;background:var(--surface2);}
+  .status-table td{padding:6px 9px;border-bottom:1px solid var(--border);vertical-align:middle;}
+  .status-table tr:last-child td{border-bottom:none;}
+  .status-table tr.ex-row td{opacity:.4;}
+  .sbadge{display:inline-block;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;}
+  .b-in{background:var(--green-light);color:var(--green);border:1px solid rgba(5,150,105,.25);}
+  .b-ex{background:#f3f4f6;color:var(--muted);text-decoration:line-through;}
+
+  /* Conversion mode buttons */
+  .conv-wrap{display:flex;gap:4px;align-items:center;flex-wrap:wrap;}
+  .conv-btn{padding:3px 8px;border:1.5px solid var(--border);border-radius:5px;cursor:pointer;font-family:var(--mono);font-size:9px;font-weight:700;background:var(--surface2);color:var(--muted);transition:all .15s;white-space:nowrap;display:inline-flex;align-items:center;gap:3px;}
+  .conv-btn.sel-none{border-color:#9ca3af;background:#f9fafb;color:var(--text2);}
+  .conv-btn.sel-single{border-color:var(--orange);background:var(--orange-light);color:var(--orange);}
+  .conv-btn.sel-multi{border-color:var(--purple);background:var(--purple-light);color:var(--purple);}
+  .conv-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+  .conv-input{padding:3px 7px!important;font-size:10px!important;width:95px!important;margin-top:0!important;}
+
+  /* Legend */
+  .conv-legend{display:flex;gap:12px;flex-wrap:wrap;padding:9px 12px;background:var(--surface2);border-radius:8px;margin-bottom:12px;border:1px solid var(--border);}
+  .conv-legend-item{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:9px;color:var(--muted);}
+  .cl-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+  /* Refs */
+  .ref-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px;}
+  .ref-table th{text-align:left;padding:7px 9px;color:var(--muted);border-bottom:1.5px solid var(--border);font-size:9px;letter-spacing:.07em;text-transform:uppercase;background:var(--surface2);}
+  .ref-table td{padding:5px 9px;border-bottom:1px solid var(--border);vertical-align:middle;}
+  .ref-table tr:last-child td{border-bottom:none;}
+  .ref-table input{padding:4px 8px;font-size:11px;} .ref-table select{padding:4px 8px;font-size:11px;}
+  .add-ref-btn{margin-top:9px;padding:7px 13px;background:transparent;border:1.5px dashed var(--border2);color:var(--muted);border-radius:7px;cursor:pointer;font-family:var(--mono);font-size:11px;width:100%;transition:all .15s;}
+  .add-ref-btn:hover{border-color:var(--accent2);color:var(--accent2);background:var(--accent2-light);}
+  .del-btn{background:none;border:none;color:var(--danger);cursor:pointer;padding:3px 6px;border-radius:4px;font-size:12px;opacity:.4;transition:opacity .15s;}
+  .del-btn:hover{opacity:1;}
+
+  /* Email */
+  .email-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;}
+  .email-tag{display:flex;align-items:center;gap:5px;background:var(--accent-light);border:1px solid rgba(37,99,235,.2);border-radius:5px;padding:3px 8px;font-family:var(--mono);font-size:11px;color:var(--accent);}
+  .email-tag button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;line-height:1;padding:0;}
+  .email-tag button:hover{color:var(--danger);}
+  .email-input-row{display:flex;gap:7px;}
+  .email-input-row input{flex:1;}
+  .add-email-btn{padding:7px 12px;background:var(--accent-light);border:1.5px solid rgba(37,99,235,.2);color:var(--accent);border-radius:7px;cursor:pointer;font-family:var(--mono);font-size:11px;white-space:nowrap;transition:all .15s;font-weight:600;}
+  .add-email-btn:hover{background:rgba(37,99,235,.12);}
+
+  .sec-toggle-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:4px;}
+  .sec-toggle{display:flex;align-items:center;gap:9px;background:var(--surface2);border:1.5px solid var(--border);border-radius:8px;padding:8px 13px;cursor:pointer;transition:all .15s;}
+  .sec-toggle input[type=checkbox]{width:14px;height:14px;accent-color:var(--accent);cursor:pointer;}
+  .sec-toggle:has(input:checked){border-color:var(--accent);background:var(--accent-light);}
+  .sec-toggle-info span{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--text2);display:block;}
+  .sec-toggle-info small{font-family:var(--mono);font-size:9px;color:var(--muted);display:block;margin-top:1px;}
+
+  .custom-status-row{display:grid;grid-template-columns:70px 70px 90px 1fr 32px;gap:7px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);}
+  .custom-status-row:last-child{border-bottom:none;}
+
+  .gen-btn{width:100%;padding:13px;background:var(--accent);border:none;border-radius:9px;color:#fff;font-family:var(--sans);font-size:14px;font-weight:700;cursor:pointer;letter-spacing:-.01em;transition:all .2s;box-shadow:0 2px 8px rgba(37,99,235,.28);margin-bottom:14px;}
+  .gen-btn:hover{background:#1d4ed8;transform:translateY(-1px);box-shadow:0 5px 16px rgba(37,99,235,.32);}
+  .gen-btn:active{transform:translateY(0);}
+
+  .divider{height:1px;background:var(--border);margin:8px 0 12px;}
+  .hint{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:4px;}
+
+  .notif{position:fixed;bottom:18px;right:18px;padding:10px 16px;border-radius:7px;font-family:var(--mono);font-size:11px;z-index:999;transform:translateY(70px);opacity:0;transition:all .3s;box-shadow:0 4px 12px rgba(0,0,0,.1);}
+  .notif.show{transform:translateY(0);opacity:1;}
+  .notif.success{background:#fff;border:1.5px solid var(--green);color:var(--green);}
+  .notif.error{background:#fff;border:1.5px solid var(--danger);color:var(--danger);}
+
+  /* Multi-select dropdown */
+  .ms-wrap{position:relative;}
+  .ms-trigger{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border:1.5px solid var(--border);border-radius:7px;padding:7px 11px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:border-color .15s,box-shadow .15s;user-select:none;min-height:36px;gap:8px;}
+  .ms-trigger.open{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.1);background:#fff;}
+  .ms-trigger-text{flex:1;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ms-trigger-text.placeholder{color:#9ca3af;}
+  .ms-arrow{font-size:9px;color:var(--muted);transition:transform .15s;flex-shrink:0;}
+  .ms-trigger.open .ms-arrow{transform:rotate(180deg);}
+  .ms-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1.5px solid var(--accent);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:200;max-height:260px;overflow-y:auto;display:none;}
+  .ms-dropdown.open{display:block;}
+  .ms-dropdown::-webkit-scrollbar{width:4px;} .ms-dropdown::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+  .ms-search{padding:8px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;background:#fff;z-index:1;}
+  .ms-search input{border:1.5px solid var(--border);border-radius:6px;padding:5px 9px;font-family:var(--mono);font-size:11px;width:100%;outline:none;background:var(--surface2);}
+  .ms-search input:focus{border-color:var(--accent);background:#fff;}
+  .ms-option{display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;font-family:var(--mono);font-size:11px;transition:background .1s;}
+  .ms-option:hover{background:var(--accent-light);}
+  .ms-option input[type=checkbox]{width:13px;height:13px;accent-color:var(--accent);cursor:pointer;flex-shrink:0;pointer-events:none;}
+  .ms-option.checked{background:var(--accent-light);color:var(--accent);font-weight:600;}
+  .ms-opt-id{color:var(--muted);font-size:9px;margin-left:auto;flex-shrink:0;background:var(--surface2);padding:1px 5px;border-radius:3px;}
+  .ms-group-header{padding:5px 12px 3px;font-family:var(--mono);font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;background:var(--surface2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);}
+  .ms-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+  .ms-tag{display:inline-flex;align-items:center;gap:4px;background:var(--accent-light);border:1px solid rgba(37,99,235,.2);border-radius:4px;padding:2px 7px;font-family:var(--mono);font-size:10px;color:var(--accent);}
+  .ms-tag button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;line-height:1;padding:0 0 0 2px;}
+  .ms-tag button:hover{color:var(--danger);}
+
+  /* Enhancement / Import panel */
+  .enhance-card{background:linear-gradient(135deg,var(--purple-light) 0%,var(--accent-light) 100%);border:1.5px solid rgba(124,58,237,.2);border-radius:var(--radius);padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow);}
+  .enhance-header{display:flex;align-items:center;gap:9px;margin-bottom:14px;}
+  .enhance-icon{width:26px;height:26px;background:var(--purple);color:#fff;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+  .enhance-title{font-size:13px;font-weight:700;color:var(--purple);}
+  .enhance-subtitle{font-size:10px;color:var(--muted);margin-top:1px;}
+  .import-tabs{display:flex;gap:6px;margin-bottom:12px;}
+  .import-tab{flex:1;padding:8px;border:1.5px solid var(--border);background:var(--surface);border-radius:7px;cursor:pointer;font-family:var(--mono);font-size:11px;font-weight:600;color:var(--muted);text-align:center;transition:all .15s;}
+  .import-tab.active{border-color:var(--purple);color:var(--purple);background:#fff;}
+  .import-paste-area{width:100%;min-height:90px;background:var(--surface);border:1.5px solid var(--border);border-radius:7px;padding:9px 11px;font-family:var(--mono);font-size:11px;resize:vertical;outline:none;color:var(--text);transition:border-color .15s;}
+  .import-paste-area:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(124,58,237,.1);}
+  .import-drop-zone{border:2px dashed rgba(124,58,237,.35);border-radius:9px;background:rgba(124,58,237,.04);padding:24px;text-align:center;cursor:pointer;transition:all .15s;font-family:var(--mono);}
+  .import-drop-zone:hover,.import-drop-zone.drag-over{border-color:var(--purple);background:rgba(124,58,237,.08);}
+  .import-drop-zone .drop-icon{font-size:26px;margin-bottom:6px;}
+  .import-drop-zone p{font-size:11px;color:var(--muted);}
+  .import-drop-zone strong{color:var(--purple);cursor:pointer;}
+  .import-parse-btn{width:100%;margin-top:9px;padding:8px;background:var(--purple);border:none;border-radius:7px;color:#fff;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer;transition:background .15s;}
+  .import-parse-btn:hover{background:#6d28d9;}
+  .enhance-status{margin-top:9px;padding:8px 11px;border-radius:6px;font-family:var(--mono);font-size:10px;display:none;}
+  .enhance-status.ok{background:var(--green-light);color:var(--green);border:1px solid rgba(5,150,105,.2);display:block;}
+  .enhance-status.err{background:var(--danger-light);color:var(--danger);border:1px solid rgba(220,38,38,.2);display:block;}
+  .enhance-fields{margin-top:12px;display:none;}
+  .enhance-fields.visible{display:block;}
+  .enh-row{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;gap:8px;}
+  .enh-row:last-child{border-bottom:none;}
+  .enh-key{color:var(--text2);font-weight:600;font-size:10px;flex:1;}
+  .enh-input{background:var(--surface2);border:1.5px solid var(--border);border-radius:5px;padding:3px 8px;font-family:var(--mono);font-size:11px;color:var(--text);outline:none;width:155px;transition:border-color .15s;}
+  .enh-input:focus{border-color:var(--accent);background:#fff;}
+
+  @media(max-width:900px){.app-layout{grid-template-columns:1fr;}.preview-panel{position:relative;height:55vh;}.form-row.triple{grid-template-columns:1fr 1fr;}}
+  @media(max-width:600px){.form-row,.form-row.triple{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="notif" id="notif"></div>
+<div class="app-layout">
+
+<!-- LEFT PANEL -->
+<div class="form-panel">
+  <header>
+    <div class="app-badge">&#9881; DB Config Automation</div>
+    <h1>EDI Config <em>Generator</em></h1>
+    <p>Fill in requirements &#8594; live XML preview updates on the right</p>
+  </header>
+
+  <!-- 1. Client Info -->
+  <div class="card">
+    <div class="card-header"><div class="card-num">1</div><div class="card-title">Client Information</div></div>
+    <div class="form-row triple">
+      <div class="form-group"><label class="fl">Client Name <span class="req">*</span></label><input type="text" id="clientName" placeholder="e.g. AcmeCorp"/></div>
+      <div class="form-group"><label class="fl">E-Number <span class="req">*</span></label><input type="text" id="eNumber" placeholder="e.g. E12345" oninput="autoFillCustId(this.value)"/></div>
+      <div class="form-group"><label class="fl">Customer ID <span class="req">*</span></label><input type="text" id="custId" placeholder="Auto-filled from E-Number" oninput="this._manuallyEdited=true;liveUpdate()"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="fl">Environment</label>
+        <div class="env-toggle">
+          <button class="env-btn active-qa" id="envQA" onclick="setEnv('QA')">[QA] QA</button>
+          <button class="env-btn" id="envProd" onclick="setEnv('Prod')">[PROD] Production</button>
+        </div>
+      </div>
+      <div class="form-group"><label class="fl">Carrier SCAC</label><input type="text" id="carrierScac" placeholder="e.g. ECHS (leave blank if none)"/></div>
+    </div>
+  </div>
+
+  <!-- 2. Emails -->
+  <div class="card">
+    <div class="card-header"><div class="card-num">2</div><div class="card-title">Email Notifications</div></div>
+    <div class="form-group">
+      <label class="fl">Add Email Addresses</label>
+      <div class="email-input-row">
+        <input type="email" id="emailInput" placeholder="user@company.com" onkeydown="if(event.key==='Enter'){addEmail();event.preventDefault()}"/>
+        <button class="add-email-btn" onclick="addEmail()">+ Add</button>
+      </div>
+      <div class="email-tags" id="emailTags"></div>
+    </div>
+    <p class="hint" style="margin-top:7px;">&#9432; Email containing <strong style="color:var(--warn)"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="1564745570767d7a3b767a78">[email&#160;protected]</a></strong> sets env to QA automatically.</p>
+  </div>
+
+  <!-- 3. EDI Settings -->
+  <div class="card">
+    <div class="card-header"><div class="card-num">3</div><div class="card-title">EDI Configuration Settings</div></div>
+    <div class="form-group" style="margin-bottom:12px;">
+      <label class="fl">Default Equipment Type <span id="equipKeyBadge" style="margin-left:6px;font-size:9px;padding:1px 6px;border-radius:4px;background:var(--accent-light);color:var(--accent);border:1px solid rgba(37,99,235,.2);font-weight:700;letter-spacing:.03em;">DefaultEquipmentType</span></label>
+      <div class="ms-wrap" id="equipMsWrap" style="margin-top:4px;">
+        <div class="ms-trigger" id="equipTrigger" onclick="handleEquipTriggerClick(event)">
+          <span class="ms-trigger-text placeholder" id="equipTriggerText">Select equipment type(s)…</span>
+          <span class="ms-arrow">&#9660;</span>
+        </div>
+        <div class="ms-dropdown" id="equipDropdown">
+          <div class="ms-search"><input type="text" placeholder="Search…" id="equipSearch" oninput="filterEquipOptions(this.value)" onclick="event.stopPropagation()"/></div>
+          <div id="equipDropdownBody"></div>
+        </div>
+      </div>
+      <div class="ms-tags" id="equipTags"></div>
+    </div>
+    <div class="form-row" style="margin-bottom:12px;">
+      <div class="form-group">
+        <label class="fl">Default Tender Type</label>
+        <select id="tenderType" onchange="handleTenderChange()">
+          <option value="2">Award (2)</option><option value="1">Spot (1)</option>
+          <option value="3">Automatic (3)</option><option value="custom">Custom...</option>
+        </select>
+        <div id="customTenderWrap" style="display:none;margin-top:5px;">
+          <input type="number" id="customTenderVal" placeholder="Enter custom tender type ID" oninput="liveUpdate()"/>
+        </div>
+      </div>
+      <div class="form-group"><label class="fl">TL Delivery Miles/Day</label><input type="number" id="milesPerDay" value="500"/></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="fl">Default Cargo Value</label><input type="number" id="cargoValue" value="100000"/></div>
+      <div class="form-group"><label class="fl">Allow Cancelled BOL Re-Create</label><select id="allowBolRecreate"><option value="1">Yes</option><option value="0" selected>No</option></select></div>
+    </div>
+    <div class="form-row" style="margin-bottom:0;">
+      <div class="form-group"><label class="fl">Accept/Reject Loads Enabled</label><select id="acceptReject"><option value="1" selected>Yes</option><option value="0">No</option></select></div>
+    </div>
+    <div class="divider"></div>
+    <label class="fl" style="margin-bottom:7px;display:block;">Include Sections in Output XML</label>
+    <div class="sec-toggle-row">
+      <label class="sec-toggle"><input type="checkbox" id="include210" checked/><div class="sec-toggle-info"><span>210 - Invoice Config</span><small>CustomerInvoiceConfigList</small></div></label>
+      <label class="sec-toggle"><input type="checkbox" id="include214" checked onchange="toggle214Section(this.checked)"/><div class="sec-toggle-info"><span>214 - Shipment Statuses</span><small>CustomerShipmentStatusConfigList</small></div></label>
+      <label class="sec-toggle"><input type="checkbox" id="isBlujay" onchange="toggleBlujaySection(this.checked)"/><div class="sec-toggle-info"><span>BluJay Client</span><small>Enables BluJay-specific EDI Doc 4 options</small></div></label>
+    </div>
+  </div>
+
+  <!-- 4. Status Codes + Conversion -->
+  <div class="card" id="card214Main">
+    <div class="card-header">
+      <div class="card-num">4</div>
+      <div class="card-title">214 Status Codes &amp; Conversions</div>
+      <span class="card-sub" id="statusCount">7/7 active</span>
+    </div>
+    <div class="conv-legend">
+      <div class="conv-legend-item"><div class="cl-dot" style="background:#9ca3af"></div><strong style="color:var(--text2)">None</strong>&nbsp;&mdash; output as-is, no translation</div>
+      <div class="conv-legend-item"><div class="cl-dot" style="background:var(--orange)"></div><strong style="color:var(--orange)">Single</strong>&nbsp;&mdash; LoadActivityTypeAndSubTypeToEDICode (TypeId 5529)</div>
+      <div class="conv-legend-item"><div class="cl-dot" style="background:var(--purple)"></div><strong style="color:var(--purple)">Multi</strong>&nbsp;&mdash; LoadActivityEDICodeToMultiEDICode (TypeId 11131, IsMultiStatus=1)</div>
+    </div>
+    <table class="status-table">
+      <thead><tr><th style="width:34px;">On</th><th style="width:48px;">Code</th><th style="width:108px;">Type/Sub</th><th>Description</th><th>Conversion Mode + Mapped Code(s)</th></tr></thead>
+      <tbody id="statusTableBody"></tbody>
+    </table>
+  </div>
+
+  <!-- 4b. Custom Statuses -->
+  <div class="card" id="card214Custom">
+    <div class="card-header">
+      <div class="card-num" style="background:var(--purple)">4b</div>
+      <div class="card-title">Custom / Future Status Codes</div>
+      <span class="card-sub">add unknown codes here</span>
+    </div>
+    <div id="customStatusList"></div>
+    <button class="add-ref-btn" onclick="addCustomStatus()" style="margin-top:6px;">+ Add Custom Status Code</button>
+  </div>
+
+  <!-- 4c. Doc 4 & 8 -->
+  <div class="card" id="card214Doc4">
+    <div class="card-header"><div class="card-num" style="background:var(--accent2)">4c</div><div class="card-title">EDI Doc 4 &amp; 8 Options</div></div>
+    <div style="margin-bottom:14px;">
+      <div class="fl" style="margin-bottom:6px;">X6 Lat/Long &mdash; ShowLoadActivityNotes <span style="color:var(--muted);font-weight:400;">(EDI Doc 4)</span></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <label class="sec-toggle" style="flex:none;"><input type="checkbox" id="showLoadActivityNotes" onchange="liveUpdate()"/><div class="sec-toggle-info"><span>Enable (set to 1)</span><small>Unchecked=0, Checked=1</small></div></label>
+        <span class="hint" style="margin-top:0;">Controls whether lat/long notes are sent with X6 statuses.</span>
+      </div>
+    </div>
+    <div>
+      <div class="fl" style="margin-bottom:6px;">Multiple References in 990 <span style="color:var(--muted);font-weight:400;">(EDI Doc 8)</span></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <label class="sec-toggle" style="flex:none;"><input type="checkbox" id="multipleRefsIn990" onchange="liveUpdate()"/><div class="sec-toggle-info"><span>Enable (set to 1)</span><small>Unchecked=0, Checked=1</small></div></label>
+        <span class="hint" style="margin-top:0;">Sets MultipleReferencesIn990 for EDI document 8.</span>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <div class="fl" style="margin-bottom:6px;">LTL Load <span style="color:var(--muted);font-weight:400;">(EDI Doc 1)</span></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <label class="sec-toggle" style="flex:none;"><input type="checkbox" id="isLtlLoad" onchange="liveUpdate()"/><div class="sec-toggle-info"><span>LTL Load</span><small>Adds CreatedByRole &amp; CreatedByUserRoleId to output</small></div></label>
+        <span class="hint" style="margin-top:0;">When enabled, appends <code style="font-family:var(--mono);font-size:10px;background:var(--surface2);padding:1px 5px;border-radius:3px;">CreatedByRole=2</code> and <code style="font-family:var(--mono);font-size:10px;background:var(--surface2);padding:1px 5px;border-radius:3px;">CreatedByUserRoleId=201</code> to the EDI Doc 1 config.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4d. Tariff Reference -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-num" style="background:var(--orange)">4d</div>
+      <div class="card-title">Tariff Reference</div>
+      <span class="card-sub">EDI Doc 6 · SendDistance</span>
+    </div>
+    <div style="margin-bottom:0;">
+      <div class="fl" style="margin-bottom:6px;">Send Distance — Tariff Reference Needed <span style="color:var(--muted);font-weight:400;">(EDI Doc 6)</span></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <label class="sec-toggle" style="flex:none;"><input type="checkbox" id="sendDistance" onchange="liveUpdate()"/><div class="sec-toggle-info"><span>Enable (set to 1)</span><small>Unchecked=0 · Checked=1</small></div></label>
+        <span class="hint" style="margin-top:0;">When tariff reference is needed, enable to set <code style="font-family:var(--mono);font-size:10px;background:var(--surface2);padding:1px 5px;border-radius:3px;">SendDistance</code> to 1.</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4e. BluJay Client Options -->
+  <div class="card" id="cardBlujay" style="display:none;">
+    <div class="card-header">
+      <div class="card-num" style="background:var(--purple)">4e</div>
+      <div class="card-title">BluJay Client Options</div>
+      <span class="card-sub">EDI Doc 4 · BluJay Specific</span>
+    </div>
+    <div class="fl" style="margin-bottom:4px;color:var(--purple);">Enable only the configs required for this BluJay client:</div>
+    <p class="hint" style="margin-bottom:10px;">&#9432; Checked = value <strong>1</strong> in XML &nbsp;|&nbsp; Unchecked = empty value (not sent)</p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <label class="sec-toggle"><input type="checkbox" id="blujay_sendStopSeq" onchange="liveUpdate()"/><div class="sec-toggle-info"><span>SendStopSequenceCode</span><small>EDI Doc 4 · Checked → 1 &nbsp;|&nbsp; Unchecked → empty</small></div></label>
+      <label class="sec-toggle"><input type="checkbox" id="blujay_triggerCD" onchange="liveUpdate()"/><div class="sec-toggle-info"><span>TriggerAllCDStatuses</span><small>EDI Doc 4 · Checked → 1 &nbsp;|&nbsp; Unchecked → empty</small></div></label>
+      <label class="sec-toggle"><input type="checkbox" id="blujay_triggerD1" onchange="liveUpdate()"/><div class="sec-toggle-info"><span>TriggerAllD1Statuses</span><small>EDI Doc 4 · Checked → 1 &nbsp;|&nbsp; Unchecked → empty</small></div></label>
+      <label class="sec-toggle"><input type="checkbox" id="blujay_triggerX1" onchange="liveUpdate()"/><div class="sec-toggle-info"><span>TriggerAllX1Statuses</span><small>EDI Doc 4 · Checked → 1 &nbsp;|&nbsp; Unchecked → empty</small></div></label>
+    </div>
+  </div>
+
+  <!-- 5. References -->
+  <div class="card">
+    <div class="card-header"><div class="card-num">5</div><div class="card-title">References</div></div>
+    <table class="ref-table">
+      <thead><tr><th>EDI Code</th><th>Ref Name</th><th>RefTypeID</th><th>Visibility</th><th></th></tr></thead>
+      <tbody id="refTableBody"></tbody>
+    </table>
+    <button class="add-ref-btn" onclick="addRef()">+ Add Reference Row</button>
+  </div>
+
+  <!-- Enhancement / Import -->
+  <div class="enhance-card">
+    <div class="enhance-header">
+      <div class="enhance-icon">&#9889;</div>
+      <div><div class="enhance-title">DB Config Enhancement</div><div class="enhance-subtitle">Load an existing config to modify values in the UI</div></div>
+    </div>
+    <div class="import-tabs">
+      <div class="import-tab active" id="tabPaste" onclick="switchImportTab('paste')">&#128203; Paste XML</div>
+      <div class="import-tab" id="tabUpload" onclick="switchImportTab('upload')">&#128196; Upload File</div>
+    </div>
+    <div id="importPasteArea">
+      <textarea class="import-paste-area" id="xmlPasteInput" placeholder="Paste your existing DB Config XML here…"></textarea>
+    </div>
+    <div id="importUploadArea" style="display:none;">
+      <div class="import-drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="event.preventDefault();this.classList.add('drag-over')" ondragleave="this.classList.remove('drag-over')" ondrop="handleFileDrop(event)">
+        <div class="drop-icon">&#128196;</div>
+        <p>Drop your XML file here or <strong>click to browse</strong></p>
+        <p style="margin-top:4px;font-size:10px;" id="dropFilename"></p>
+      </div>
+      <input type="file" id="fileInput" accept=".xml,text/xml" style="display:none" onchange="handleFileSelect(this)"/>
+    </div>
+    <button class="import-parse-btn" onclick="parseImportedXml()">&#128269; Read &amp; Load into UI</button>
+    <div class="enhance-status" id="enhanceStatus"></div>
+    <div class="enhance-fields" id="enhanceFields">
+      <div style="font-family:var(--mono);font-size:9px;font-weight:700;color:var(--purple);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;">Detected Values — edit &amp; re-generate</div>
+      <div id="enhanceFieldsList" style="background:var(--surface);border:1px solid var(--border);border-radius:7px;overflow:hidden;"></div>
+    </div>
+  </div>
+
+  <!-- 6. Output -->
+  <div class="card">
+    <div class="card-header"><div class="card-num">6</div><div class="card-title">Output</div></div>
+    <div class="form-group">
+      <label class="fl">Generated Filename</label>
+      <input type="text" id="filenamePreview" readonly style="color:var(--accent2);font-weight:600;"/>
+    </div>
+  </div>
+  <button class="gen-btn" onclick="generateConfig()">&#9889; Generate &amp; Download DB Config XML</button>
+</div>
+
+<!-- RIGHT: LIVE PREVIEW -->
+<div class="preview-panel">
+  <div class="preview-header">
+    <div class="preview-title"><span class="preview-dot"></span>Live XML Preview</div>
+    <div class="preview-filename" id="previewFilename">ClientName_EXXXX_QA_DB_Config.xml</div>
+    <button class="dl-btn" onclick="downloadXml()">&#11015; Download</button>
+  </div>
+  <div class="xml-preview" id="xmlPreview"></div>
+</div>
+
+</div><!-- end app-layout -->
+
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
+// ── State ─────────────────────────────────────────────────────────────────
+let emails=[], env='QA', customEquipTypes=[], customStatuses=[];
+
+// conv: 'none' | 'single' | 'multi'
+// single  → TranslationTypeId 5529, Key1=typeId, Value=convCode
+// multi   → TranslationTypeId 11131, Key1=originalCode, Value=convCode / convCode2; also sets IsMultiStatus=1
+const DEFAULT_STATUSES=[
+  {code:'AF',type:53,  sub:[0],          note:'Completed Loading at Pick-up',   included:true,conv:'none',convCode:'',convCode2:''},
+  {code:'D1',type:35,  sub:[0],          note:'Completed Unloading at Delivery',included:true,conv:'none',convCode:'',convCode2:''},
+  {code:'X1',type:77,  sub:[0],          note:'Arrived at Delivery Location',   included:true,conv:'none',convCode:'',convCode2:''},
+  {code:'X3',type:46,  sub:[0],          note:'Arrived at Pickup Location',     included:true,conv:'none',convCode:'',convCode2:''},
+  {code:'X6',type:63,  sub:[24,37,55,76],selectedSubs:[24,37,55,76],note:'Shipment Enroute',               included:true,conv:'none',convCode:'',convCode2:''},
+  {code:'X6',type:1300,sub:[1200],note:'Macropoint Shipment Enroute',          included:false,conv:'none',convCode:'',convCode2:''},
+  {code:'AA',type:1100,sub:[0],          note:'Pickup Appointment Set',         included:true,conv:'none',convCode:'',convCode2:''},
+  {code:'AB',type:1101,sub:[0],          note:'Delivery Appointment Set',       included:true,conv:'none',convCode:'',convCode2:''},
+];
+
+const DEFAULT_REFS=[
+  {code:'BM',name:'Load BOL #',refTypeId:'4',isPublic:'true'},
+  {code:'PO',name:'Load PO#', refTypeId:'1',isPublic:'true'},
+  {code:'CN',name:'Pro #',     refTypeId:'2',isPublic:'true'},
+];
+let refs=JSON.parse(JSON.stringify(DEFAULT_REFS));
+
+// ── Init ──────────────────────────────────────────────────────────────────
+window.onload=()=>{
+  renderStatuses(); renderCustomStatuses(); renderRefs(); updateFilename(); liveUpdate();
+  ['clientName','eNumber','custId','carrierScac','milesPerDay','cargoValue','tenderType',
+   'allowBolRecreate','acceptReject','include210','include214','customTenderVal',
+   'showLoadActivityNotes','multipleRefsIn990','sendDistance','isLtlLoad'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('input',()=>liveUpdate(false));
+    el.addEventListener('change',()=>liveUpdate(false));
+  });
+  initEquipDropdown();
+};
+
+// ── Env ───────────────────────────────────────────────────────────────────
+function setEnv(e){
+  env=e;
+  document.getElementById('envQA').className='env-btn'+(e==='QA'?' active-qa':'');
+  document.getElementById('envProd').className='env-btn'+(e==='Prod'?' active-prod':'');
+  updateFilename(); liveUpdate();
+}
+function detectEnvFromEmails(){setEnv(emails.some(em=>em.toLowerCase().includes('qa@echo.com'))?'QA':'Prod');}
+
+// ── Emails ────────────────────────────────────────────────────────────────
+function addEmail(){
+  const input=document.getElementById('emailInput'), val=input.value.trim();
+  if(!val||!val.includes('@')){showNotif('Enter a valid email','error');return;}
+  if(emails.includes(val)){showNotif('Already added','error');return;}
+  emails.push(val); input.value='';
+  renderEmails(); detectEnvFromEmails(); updateFilename(); liveUpdate();
+}
+function removeEmail(i){emails.splice(i,1);renderEmails();detectEnvFromEmails();updateFilename();liveUpdate();}
+function renderEmails(){
+  document.getElementById('emailTags').innerHTML=emails.map((em,i)=>
+    `<div class="email-tag">${em}<button onclick="removeEmail(${i})">&#215;</button></div>`).join('');
+}
+
+// ── Filename ──────────────────────────────────────────────────────────────
+function updateFilename(){
+  const c=(document.getElementById('clientName').value.trim()||'ClientName').replace(/\s+/g,'_');
+  const e=document.getElementById('eNumber').value.trim()||'EXXXX';
+  const fn=`${c}_${e}_${env}_DB_Config.xml`;
+  document.getElementById('filenamePreview').value=fn;
+  document.getElementById('previewFilename').textContent=fn;
+  return fn;
+}
+
+// ── Equipment Multi-Select Dropdown ──────────────────────────────────────
+const EQUIP_OPTIONS=[
+  {group:'Van',opts:[{id:1,label:'Standard Van 48'},{id:2,label:'Standard Van 53'}]},
+  {group:'Reefer',opts:[{id:42,label:'Standard Reefer 48'},{id:43,label:'Standard Reefer 53'}]},
+  {group:'Tanker',opts:[{id:44,label:'Standard Tanker'}]},
+  {group:'Standard Container',opts:[{id:48,label:'Standard Container 20'},{id:49,label:'Standard Container 40'},{id:50,label:'Standard Container 45'},{id:51,label:'Standard Container 48'},{id:52,label:'Standard Container 53'}]},
+  {group:'Insulated Container',opts:[{id:53,label:'Insulated Container 20'},{id:54,label:'Insulated Container 40'},{id:55,label:'Insulated Container 45'},{id:56,label:'Insulated Container 48'},{id:57,label:'Insulated Container 53'}]},
+  {group:'Refrigerated Container',opts:[{id:58,label:'Refrigerated Container 20'},{id:59,label:'Refrigerated Container 40'},{id:60,label:'Refrigerated Container 45'},{id:61,label:'Refrigerated Container 48'},{id:62,label:'Refrigerated Container 53'}]},
+  {group:'Flatbed / Step Deck',opts:[{id:25,label:'Standard Flatbed 48'},{id:26,label:'Standard Flatbed 53'},{id:27,label:'Standard Step Deck 48'},{id:28,label:'Standard Step Deck 53'},{id:75,label:'Conestoga 53'},{id:76,label:'Step Deck Conestoga 53'}]},
+];
+const EQUIP_OTHER_SENTINEL=-9999; // sentinel id for 'Other' row in dropdown
+let selectedEquip=[2];
+let manualEquipValues=[]; // holds custom numeric IDs entered via 'Other'
+let equipDropdownOpen=false;
+
+function initEquipDropdown(){
+  renderEquipDropdown('');
+  renderEquipTags();
+  updateEquipBadge();
+  document.addEventListener('click',function(ev){
+    const wrap=document.getElementById('equipMsWrap');
+    if(wrap&&!wrap.contains(ev.target)){closeEquipDropdown();}
+  });
+}
+function handleEquipTriggerClick(ev){
+  ev.stopPropagation();
+  equipDropdownOpen?closeEquipDropdown():openEquipDropdown();
+}
+function openEquipDropdown(){
+  equipDropdownOpen=true;
+  document.getElementById('equipDropdown').classList.add('open');
+  document.getElementById('equipTrigger').classList.add('open');
+  setTimeout(()=>{const s=document.getElementById('equipSearch');if(s)s.focus();},30);
+}
+function closeEquipDropdown(){
+  equipDropdownOpen=false;
+  document.getElementById('equipDropdown').classList.remove('open');
+  document.getElementById('equipTrigger').classList.remove('open');
+}
+function filterEquipOptions(val){renderEquipDropdown(val);}
+function renderEquipDropdown(filter){
+  const body=document.getElementById('equipDropdownBody');
+  if(!body) return;
+  const fl=(filter||'').toLowerCase();
+  let html='';
+  EQUIP_OPTIONS.forEach(g=>{
+    const opts=g.opts.filter(o=>!fl||o.label.toLowerCase().includes(fl)||String(o.id).includes(fl));
+    if(!opts.length) return;
+    html+=`<div class="ms-group-header">${g.group}</div>`;
+    opts.forEach(o=>{
+      const chk=selectedEquip.includes(o.id);
+      html+=`<div class="ms-option${chk?' checked':''}" onclick="toggleEquip(${o.id});event.stopPropagation()">
+        <input type="checkbox" ${chk?'checked':''} onclick="event.stopPropagation()" onchange="toggleEquip(${o.id})"/>
+        <span>${o.label}</span><span class="ms-opt-id">${o.id}</span></div>`;
+    });
+  });
+  // Always append the 'Other (manual entry)' row at the bottom
+  if(!fl||'other'.includes(fl)||'manual'.includes(fl)||'custom'.includes(fl)){
+    html+=`<div class="ms-group-header">Other</div>`;
+    html+=`<div class="ms-option" id="equipOtherRow" onclick="handleOtherEquipClick();event.stopPropagation()">
+      <input type="checkbox" id="equipOtherChk" ${manualEquipValues.length?'checked':''} onclick="event.stopPropagation()" onchange="handleOtherEquipClick()"/>
+      <span>Other (manual entry)</span></div>`;
+    if(manualEquipValues.length){
+      html+=`<div id="equipOtherInputWrap" style="padding:6px 12px 8px 28px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;" onclick="event.stopPropagation()">`;
+      manualEquipValues.forEach((v,i)=>{
+        html+=`<span style="display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1.5px solid var(--border);border-radius:6px;padding:2px 8px;font-family:var(--mono);font-size:11px;">${v}<button onclick="removeManualEquip(${i});event.stopPropagation()" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;color:var(--muted);">&#215;</button></span>`;
+      });
+      html+=`<input type="text" id="equipOtherInput" placeholder="Enter ID…" onclick="event.stopPropagation()" onkeydown="handleOtherEquipKey(event)" style="width:80px;font-family:var(--mono);font-size:12px;padding:3px 7px;border:1.5px solid var(--border);border-radius:6px;outline:none;background:var(--surface);color:var(--text1);" /></div>`;
+    } else {
+      html+=`<div id="equipOtherInputWrap" style="padding:6px 12px 8px 28px;display:none;" onclick="event.stopPropagation()">
+        <input type="text" id="equipOtherInput" placeholder="Enter numeric ID and press Enter…" onclick="event.stopPropagation()" onkeydown="handleOtherEquipKey(event)" style="width:220px;font-family:var(--mono);font-size:12px;padding:3px 7px;border:1.5px solid var(--border);border-radius:6px;outline:none;background:var(--surface);color:var(--text1);" /></div>`;
+    }
+  }
+  body.innerHTML=html||'<div style="padding:12px;font-family:var(--mono);font-size:11px;color:var(--muted);">No results</div>';
+  // Re-focus manual input if it exists and was previously focused
+  const oi=document.getElementById('equipOtherInput');
+  if(oi) oi.addEventListener('keydown',handleOtherEquipKey);
+}
+function toggleEquip(id){
+  if(selectedEquip.includes(id)) selectedEquip=selectedEquip.filter(x=>x!==id);
+  else selectedEquip.push(id);
+  renderEquipDropdown(document.getElementById('equipSearch')?document.getElementById('equipSearch').value:'');
+  renderEquipTags(); updateEquipBadge(); liveUpdate();
+}
+function handleOtherEquipClick(){
+  const wrap=document.getElementById('equipOtherInputWrap');
+  if(manualEquipValues.length===0){
+    // Toggle the input panel
+    if(wrap){
+      const isHidden=wrap.style.display==='none'||wrap.style.display==='';
+      wrap.style.display=isHidden?'flex':'none';
+      if(isHidden){setTimeout(()=>{const i=document.getElementById('equipOtherInput');if(i)i.focus();},30);}
+    }
+  } else {
+    // Already has values — clicking clears all manual entries
+    manualEquipValues=[];
+    renderEquipDropdown(document.getElementById('equipSearch')?document.getElementById('equipSearch').value:'');
+    renderEquipTags(); updateEquipBadge(); liveUpdate();
+  }
+}
+function handleOtherEquipKey(e){
+  if(e.key==='Enter'){
+    e.preventDefault();
+    const inp=document.getElementById('equipOtherInput');
+    if(!inp) return;
+    const val=inp.value.trim();
+    const num=parseInt(val);
+    if(!val){return;}
+    if(isNaN(num)){alert('Please enter a valid numeric equipment type ID.');return;}
+    if(manualEquipValues.includes(num)){inp.value='';return;}
+    manualEquipValues.push(num);
+    inp.value='';
+    renderEquipDropdown(document.getElementById('equipSearch')?document.getElementById('equipSearch').value:'');
+    renderEquipTags(); updateEquipBadge(); liveUpdate();
+  }
+}
+function removeManualEquip(idx){
+  manualEquipValues.splice(idx,1);
+  renderEquipDropdown(document.getElementById('equipSearch')?document.getElementById('equipSearch').value:'');
+  renderEquipTags(); updateEquipBadge(); liveUpdate();
+}
+function renderEquipTags(){
+  const allLabels={};
+  EQUIP_OPTIONS.forEach(g=>g.opts.forEach(o=>{allLabels[o.id]=o.label;}));
+  const tagsEl=document.getElementById('equipTags');
+  if(tagsEl){
+    const standardTags=selectedEquip.map(id=>`<div class="ms-tag">${allLabels[id]||'ID:'+id} <span style="opacity:.6">(${id})</span><button onclick="toggleEquip(${id});event.stopPropagation()">&#215;</button></div>`);
+    const manualTags=manualEquipValues.map((v,i)=>`<div class="ms-tag" style="border-color:var(--warn);background:var(--warn-light);"><span style="opacity:.6;font-size:10px;margin-right:3px;">custom</span>${v}<button onclick="removeManualEquip(${i});event.stopPropagation()">&#215;</button></div>`);
+    tagsEl.innerHTML=[...standardTags,...manualTags].join('');
+  }
+  const t=document.getElementById('equipTriggerText');
+  if(t){if(selectedEquip.length===0){t.textContent='Select equipment type(s)…';t.className='ms-trigger-text placeholder';}
+  else{t.textContent=selectedEquip.length+' type'+(selectedEquip.length>1?'s':'')+' selected';t.className='ms-trigger-text';}}
+}
+function updateEquipBadge(){
+  const total=selectedEquip.length+manualEquipValues.length;
+  const badge=document.getElementById('equipKeyBadge');
+  if(badge){
+    const isMulti=total>1;
+    badge.textContent=isMulti?'DefaultEquipmentTypeList':'DefaultEquipmentType';
+    badge.style.background=isMulti?'var(--warn-light)':'var(--accent-light)';
+    badge.style.color=isMulti?'var(--warn)':'var(--accent)';
+    badge.style.borderColor=isMulti?'rgba(217,119,6,.25)':'rgba(37,99,235,.2)';
+  }
+}
+
+// ── E-Number → CustId auto-fill ───────────────────────────────────────────
+function autoFillCustId(val){
+  const el=document.getElementById('custId');
+  if(el&&!el._manuallyEdited){el.value=val.replace(/^[Ee]/,'').trim();liveUpdate();}
+}
+
+// ── Custom Equip (kept for compat) ────────────────────────────────────────
+function addCustomEquip(){customEquipTypes.push({id:Date.now(),value:'',label:''});liveUpdate();}
+function removeCustomEquip(id){customEquipTypes=customEquipTypes.filter(e=>e.id!==id);liveUpdate();}
+function renderCustomEquip(){}
+function updCE(id,field,val){const item=customEquipTypes.find(e=>e.id===id);if(item){item[field]=val;liveUpdate();}}
+
+// ── Enhancement / Import ──────────────────────────────────────────────────
+let importTab='paste';
+let _enhFields=[];
+function switchImportTab(tab){
+  importTab=tab;
+  document.getElementById('tabPaste').className='import-tab'+(tab==='paste'?' active':'');
+  document.getElementById('tabUpload').className='import-tab'+(tab==='upload'?' active':'');
+  document.getElementById('importPasteArea').style.display=tab==='paste'?'block':'none';
+  document.getElementById('importUploadArea').style.display=tab==='upload'?'block':'none';
+}
+function handleFileSelect(input){
+  const file=input.files[0]; if(!file)return;
+  document.getElementById('dropFilename').textContent='📄 '+file.name;
+  const r=new FileReader(); r.onload=e=>{window._importedXml=e.target.result;}; r.readAsText(file);
+}
+function handleFileDrop(e){
+  e.preventDefault(); document.getElementById('dropZone').classList.remove('drag-over');
+  const file=e.dataTransfer.files[0]; if(!file)return;
+  document.getElementById('dropFilename').textContent='📄 '+file.name;
+  const r=new FileReader(); r.onload=ev=>{window._importedXml=ev.target.result;}; r.readAsText(file);
+}
+function parseImportedXml(){
+  const raw=importTab==='paste'?document.getElementById('xmlPasteInput').value.trim():(window._importedXml||'');
+  if(!raw){setEnhStatus('err','No XML found. Paste or upload a file first.');return;}
+  try{
+    const doc=new DOMParser().parseFromString(raw,'text/xml');
+    if(doc.querySelector('parsererror')){setEnhStatus('err','XML parse error — check your file.');return;}
+    const getEl=(tag)=>{const el=doc.querySelector(tag);return el?el.textContent.trim():null;};
+    const getCfg=(key)=>{const all=[...doc.querySelectorAll('CustomerEDIConfiguration')];const f=all.find(el=>el.querySelector('ConfigurationKey')?.textContent.trim()===key);return f?f.querySelector('ConfigurationValue')?.textContent.trim():null;};
+    const fields=[];
+    const push=(key,tag,val,type,opts)=>{if(val!==null&&val!==undefined)fields.push({key,tag,val,type,opts});};
+    push('E-Number','eNumber',getEl('CustomerId'),'text');
+    push('Client Name','clientName',getEl('LocationMatchPrefix'),'text');
+    push('Customer ID','custId',getEl('MasterCustId')||getEl('CustId'),'text');
+    push('Carrier SCAC','carrierScac',getCfg('DefaultOutboundStatusSCAC'),'text');
+    const eq=getCfg('DefaultEquipmentTypeList')||getCfg('DefaultEquipmentType');
+    push('Equipment Type(s)','_equip',eq,'text');
+    push('Default Tender Type','tenderType',getCfg('DefaultTenderType'),'select',[{v:'1',l:'Spot (1)'},{v:'2',l:'Award (2)'},{v:'3',l:'Automatic (3)'}]);
+    push('Default Cargo Value','cargoValue',getCfg('DefaultCargoValue'),'number');
+    push('TL Miles/Day','milesPerDay',getCfg('TLDeliveryDateMilesPerDay'),'number');
+    push('Allow Cancelled BOL Re-Create','allowBolRecreate',getCfg('AllowCancelledBOLReCreate'),'select',[{v:'1',l:'Yes'},{v:'0',l:'No'}]);
+    push('Accept/Reject Loads','acceptReject',getCfg('AcceptRejectLoadsEnabled'),'select',[{v:'1',l:'Yes'},{v:'0',l:'No'}]);
+    push('Send Email To','_email',getCfg('SendEmailTo'),'text');
+    const validFields=fields.filter(f=>f.val!==null&&f.val!==undefined);
+    if(!validFields.length){setEnhStatus('err','No recognizable config values found.');return;}
+    _enhFields=validFields;
+    renderEnhanceFields(validFields);
+    validFields.forEach((f,i)=>applyEnhField(i,f.val));
+    setEnhStatus('ok','✓ Loaded '+validFields.length+' field(s). Edit below then re-generate.');
+    liveUpdate();
+  }catch(ex){setEnhStatus('err','Error: '+ex.message);}
+}
+function setEnhStatus(type,msg){const s=document.getElementById('enhanceStatus');s.className='enhance-status '+type;s.textContent=msg;}
+function renderEnhanceFields(fields){
+  document.getElementById('enhanceFieldsList').innerHTML=fields.map((f,i)=>{
+    if(f.type==='select'){
+      return`<div class="enh-row"><span class="enh-key">${f.key}</span><select class="enh-input" onchange="applyEnhField(${i},this.value)">${(f.opts||[]).map(o=>`<option value="${o.v}"${f.val===o.v?' selected':''}>${o.l}</option>`).join('')}</select></div>`;
+    }
+    return`<div class="enh-row"><span class="enh-key">${f.key}</span><input class="enh-input" type="${f.type==='number'?'number':'text'}" value="${escHtml(f.val)}" onchange="applyEnhField(${i},this.value)"/></div>`;
+  }).join('');
+  document.getElementById('enhanceFields').className='enhance-fields visible';
+}
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;');}
+function applyEnhField(i,val){
+  if(!_enhFields[i])return; _enhFields[i].val=val;
+  const f=_enhFields[i];
+  if(f.tag==='_equip'){
+    selectedEquip=val.split(',').map(v=>parseInt(v.trim())).filter(v=>!isNaN(v));
+    renderEquipDropdown(''); renderEquipTags(); updateEquipBadge(); liveUpdate(); return;
+  }
+  if(f.tag==='_email'){
+    emails=val.split(/[;,]/).map(e=>e.trim()).filter(Boolean);
+    renderEmails(); detectEnvFromEmails(); liveUpdate(); return;
+  }
+  const el=document.getElementById(f.tag);
+  if(el){el.value=val; if(f.tag==='custId')el._manuallyEdited=true; liveUpdate();}
+}
+
+// ── Tender ────────────────────────────────────────────────────────────────
+function handleTenderChange(){document.getElementById('customTenderWrap').style.display=document.getElementById('tenderType').value==='custom'?'block':'none';liveUpdate();}
+function getEffectiveTenderType(){const s=document.getElementById('tenderType').value;return s==='custom'?(document.getElementById('customTenderVal').value||'2'):s;}
+
+// ── Statuses ──────────────────────────────────────────────────────────────
+function renderStatuses(){
+  document.getElementById('statusTableBody').innerHTML=DEFAULT_STATUSES.map((s,i)=>{
+    const sub=s.sub.length===1&&s.sub[0]===0?`${s.type}/0`:s.sub.map(x=>`${s.type}/${x}`).join(', ');
+    const subCell=s.selectedSubs!==undefined
+      ?buildX6SubDropdown(i,s)
+      :`<span style="color:var(--accent);font-size:10px;">${sub}</span>`;
+    return`<tr class="${s.included?'':'ex-row'}" id="srow_${i}">
+      <td><input type="checkbox" id="stat_${i}" ${s.included?'checked':''} onchange="toggleStatus(${i},this.checked)"/></td>
+      <td><span class="sbadge ${s.included?'b-in':'b-ex'}" id="sb_${i}">${s.code}</span></td>
+      <td style="color:var(--accent);font-size:10px;">${subCell}</td>
+      <td style="color:var(--muted);font-size:10px;">${s.note}</td>
+      <td>${buildConvCell(i,s)}</td>
+    </tr>`;
+  }).join('');
+  updateStatusCount();
+}
+
+function buildX6SubDropdown(i,s){
+  const allSubs=s.sub; // [24,37,55,76]
+  const sel=s.selectedSubs||[];
+  const chips=allSubs.map(v=>{
+    const active=sel.includes(v);
+    return`<span class="x6-chip${active?' x6-chip-on':''}" onclick="toggleX6Sub(${i},${v})" title="${s.type}/${v}">${s.type}/${v}</span>`;
+  }).join('');
+  return`<div class="x6-chips">${chips}</div>`;
+}
+function toggleX6Sub(i,val){
+  const s=DEFAULT_STATUSES[i];
+  if(!s.selectedSubs) s.selectedSubs=[...s.sub];
+  const idx=s.selectedSubs.indexOf(val);
+  if(idx>-1){ if(s.selectedSubs.length>1) s.selectedSubs.splice(idx,1); }
+  else s.selectedSubs.push(val);
+  renderStatuses(); liveUpdate();
+}
+function buildConvCell(i,s){
+  const nSel=s.conv==='none', sSel=s.conv==='single', mSel=s.conv==='multi';
+  const inputs=sSel
+    ?`<input class="conv-input" type="text" id="cc_${i}" value="${s.convCode||''}" placeholder="New code e.g. CD" oninput="updCC(${i},'convCode',this.value)"/>`
+    :mSel
+    ?`<input class="conv-input" type="text" id="cc_${i}"  value="${s.convCode||''}"  placeholder="Code 1 e.g. D1" style="width:80px!important" oninput="updCC(${i},'convCode',this.value)"/>
+      <input class="conv-input" type="text" id="cc2_${i}" value="${s.convCode2||''}" placeholder="Code 2 e.g. CD" style="width:80px!important" oninput="updCC(${i},'convCode2',this.value)"/>`
+    :'';
+  return`<div class="conv-wrap">
+    <button class="conv-btn${nSel?' sel-none':''}" onclick="setConv(${i},'none')"><span class="conv-dot" style="background:#9ca3af"></span>None</button>
+    <button class="conv-btn${sSel?' sel-single':''}" onclick="setConv(${i},'single')"><span class="conv-dot" style="background:var(--orange)"></span>Single</button>
+    <button class="conv-btn${mSel?' sel-multi':''}" onclick="setConv(${i},'multi')"><span class="conv-dot" style="background:var(--purple)"></span>Multi</button>
+    ${inputs}
+  </div>`;
+}
+
+function setConv(i,mode){
+  DEFAULT_STATUSES[i].conv=mode;
+  if(mode==='none'){DEFAULT_STATUSES[i].convCode='';DEFAULT_STATUSES[i].convCode2='';}
+  renderStatuses(); liveUpdate();
+}
+function updCC(i,field,val){DEFAULT_STATUSES[i][field]=val;liveUpdate();}
+function toggleStatus(i,checked){
+  DEFAULT_STATUSES[i].included=checked;
+  document.getElementById(`sb_${i}`).className=`sbadge ${checked?'b-in':'b-ex'}`;
+  const r=document.getElementById(`srow_${i}`); if(r)r.className=checked?'':'ex-row';
+  updateStatusCount(); liveUpdate();
+}
+function updateStatusCount(){
+  const on=DEFAULT_STATUSES.filter(s=>s.included).length;
+  document.getElementById('statusCount').textContent=`${on}/${DEFAULT_STATUSES.length} active`;
+}
+
+// ── Custom Statuses ───────────────────────────────────────────────────────
+function addCustomStatus(){customStatuses.push({id:Date.now(),code:'',type:'',sub:'0',note:'',included:true});renderCustomStatuses();liveUpdate();}
+function removeCustomStatus(id){customStatuses=customStatuses.filter(s=>s.id!==id);renderCustomStatuses();liveUpdate();}
+function updateCustomStatus(id,field,val){const s=customStatuses.find(s=>s.id===id);if(s){s[field]=val;liveUpdate();}}
+function renderCustomStatuses(){
+  const c=document.getElementById('customStatusList');
+  if(!customStatuses.length){c.innerHTML='<p class="hint" style="padding:4px 0;">No custom statuses added yet.</p>';return;}
+  c.innerHTML=`<div style="display:grid;grid-template-columns:70px 70px 90px 1fr 32px;gap:7px;padding:5px 0 4px;border-bottom:1.5px solid var(--border);">
+    <span class="fl" style="font-size:9px;">Code</span><span class="fl" style="font-size:9px;">Type ID</span><span class="fl" style="font-size:9px;">Sub Type ID</span><span class="fl" style="font-size:9px;">Description</span><span></span></div>
+  ${customStatuses.map(s=>`<div class="custom-status-row">
+    <input type="text" value="${s.code}" placeholder="e.g.CD" style="padding:4px 7px;font-size:11px;" oninput="updateCustomStatus(${s.id},'code',this.value)"/>
+    <input type="number" value="${s.type}" placeholder="e.g.44" style="padding:4px 7px;font-size:11px;" oninput="updateCustomStatus(${s.id},'type',this.value)"/>
+    <input type="text" value="${s.sub}" placeholder="0 or 24,37" style="padding:4px 7px;font-size:11px;" oninput="updateCustomStatus(${s.id},'sub',this.value)"/>
+    <input type="text" value="${s.note}" placeholder="Description" style="padding:4px 7px;font-size:11px;" oninput="updateCustomStatus(${s.id},'note',this.value)"/>
+    <button class="del-btn" onclick="removeCustomStatus(${s.id})">&#10005;</button>
+  </div>`).join('')}`;
+}
+
+// ── Refs ──────────────────────────────────────────────────────────────────
+function renderRefs(){
+  document.getElementById('refTableBody').innerHTML=refs.map((r,i)=>`
+    <tr>
+      <td><input type="text" value="${r.code}" oninput="updateRef(${i},'code',this.value)" style="width:60px"/></td>
+      <td><input type="text" value="${r.name}" oninput="updateRef(${i},'name',this.value)"/></td>
+      <td><input type="text" value="${r.refTypeId}" oninput="updateRef(${i},'refTypeId',this.value)" style="width:70px"/></td>
+      <td><select onchange="updateRef(${i},'isPublic',this.value)" style="width:88px">
+        <option value="true" ${r.isPublic==='true'?'selected':''}>[+] Public</option>
+        <option value="false" ${r.isPublic!=='true'?'selected':''}>[~] Private</option>
+      </select></td>
+      <td><button class="del-btn" onclick="removeRef(${i})">&#10005;</button></td>
+    </tr>`).join('');
+}
+function updateRef(i,field,val){refs[i][field]=val;liveUpdate();}
+function addRef(){refs.push({code:'',name:'',refTypeId:'',isPublic:'true'});renderRefs();liveUpdate();}
+function removeRef(i){refs.splice(i,1);renderRefs();liveUpdate();}
+
+// ── Live Preview ──────────────────────────────────────────────────────────
+function liveUpdate(skipXml){
+  updateFilename();
+  if(skipXml) return;
+  const cn=document.getElementById('clientName').value.trim();
+  const en=document.getElementById('eNumber').value.trim();
+  const cu=document.getElementById('custId').value.trim();
+  // Show placeholder hint when mandatory fields are missing
+  if(!cn||!en||!cu){
+    document.getElementById('xmlPreview').innerHTML=
+      '<span style="color:var(--muted);font-size:11px;font-family:var(--mono);">⬅ Fill in Client Name, E-Number &amp; Customer ID to see the live preview…</span>';
+    return;
+  }
+  try{renderHighlightedXml(buildXml({clientName:cn,eNumber:en,custId:cu}));}catch(e){}
+}
+function renderHighlightedXml(xml){
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines=xml.split('\n').map(line=>{
+    let e=esc(line);
+    if(e.trim().startsWith('&lt;!--'))return`<span class="xc">${e}</span>`;
+    e=e.replace(/(&lt;\/[\w:]+&gt;)/g,'<span class="xt">$1</span>');
+    e=e.replace(/(&lt;[\w:]+(?:\s[^&]*)?\/?&gt;)/g,m=>'<span class="xt">'+m.replace(/(\w+=&quot;[^"]*&quot;)/g,'</span><span class="xa">$1</span><span class="xt">')+'</span>');
+    e=e.replace(/(&gt;)([^&<\n]+)(&lt;\/)/g,'$1<span class="xv">$2</span>$3');
+    return e;
+  });
+  document.getElementById('xmlPreview').innerHTML=lines.join('\n').replace(/(&lt;!--[\s\S]*?--&gt;)/g,m=>`<span class="xc">${m}</span>`);
+}
+
+// ── Build XML ─────────────────────────────────────────────────────────────
+function buildXml({clientName,eNumber,custId}){
+  const carrierScac=document.getElementById('carrierScac').value.trim();
+  const milesPerDay=document.getElementById('milesPerDay').value||'500';
+  const cargoValue=document.getElementById('cargoValue').value||'100000';
+  const tenderType=getEffectiveTenderType();
+  const allowBol=document.getElementById('allowBolRecreate').value;
+  const acceptReject=document.getElementById('acceptReject').value;
+  const include210=document.getElementById('include210').checked;
+  const include214=document.getElementById('include214').checked;
+  const showLAN=document.getElementById('showLoadActivityNotes').checked?'1':'0';
+  const multiRefs=document.getElementById('multipleRefsIn990').checked?'1':'0';
+  const sendDistance=document.getElementById('sendDistance').checked?'1':'0';
+  const isBlujay=document.getElementById('isBlujay')?.checked;
+  const isLtlLoad=document.getElementById('isLtlLoad')?.checked;
+  const blujay_sendStopSeq=isBlujay&&document.getElementById('blujay_sendStopSeq')?.checked;
+  const blujay_triggerCD=isBlujay&&document.getElementById('blujay_triggerCD')?.checked;
+  const blujay_triggerD1=isBlujay&&document.getElementById('blujay_triggerD1')?.checked;
+  const blujay_triggerX1=isBlujay&&document.getElementById('blujay_triggerX1')?.checked;
+
+  const allEquip=[...selectedEquip,...manualEquipValues,...customEquipTypes.filter(e=>e.value).map(e=>String(e.value))];
+  const equipValue=allEquip.join(',')||'2';
+  const isMultiEquip=allEquip.length>1;
+  const equipKey=isMultiEquip?'DefaultEquipmentTypeList':'DefaultEquipmentType';
+  const emailStr=emails.length?emails.join('; '):(env==='QA'?'qa@echo.com':'');
+
+  // Conversion flags
+  const hasSingle=DEFAULT_STATUSES.some(s=>s.included&&s.conv==='single'&&s.convCode);
+  const hasMulti =DEFAULT_STATUSES.some(s=>s.included&&s.conv==='multi');
+  const isMultiStatus=hasMulti?'1':'0';
+
+  // Extra TranslationType entries
+  let extraTypes='';
+  if(hasSingle) extraTypes+=`\t\t<TranslationType>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<Key1XPath xsi:nil="true"/>
+\t\t\t<Key2XPath xsi:nil="true"/>
+\t\t\t<Key3XPath xsi:nil="true"/>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t\t<TranslationName>LoadActivityTypeAndSubTypeToEDICode</TranslationName>
+\t\t\t<TranslationTypeId>5529</TranslationTypeId>
+\t\t</TranslationType>\n`;
+  if(hasMulti) extraTypes+=`\t\t<TranslationType>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<Key1XPath xsi:nil="true"/>
+\t\t\t<Key2XPath xsi:nil="true"/>
+\t\t\t<Key3XPath xsi:nil="true"/>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t\t<TranslationName>LoadActivityEDICodeToMultiEDICode</TranslationName>
+\t\t\t<TranslationTypeId>11131</TranslationTypeId>
+\t\t</TranslationType>\n`;
+
+  // Extra TranslationValue entries for conversions
+  let convVals='';
+  DEFAULT_STATUSES.filter(s=>s.included).forEach(s=>{
+    if(s.conv==='single'&&s.convCode){
+      convVals+=`\t\t<TranslationValue>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<IsDynamic>false</IsDynamic>
+\t\t\t<Key1>${s.type}</Key1>
+\t\t\t<Key2 xsi:nil="true"/>
+\t\t\t<Key3 xsi:nil="true"/>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t\t<TranslationTypeId>5529</TranslationTypeId>
+\t\t\t<Value>${escXml(s.convCode)}</Value>
+\t\t</TranslationValue>\n`;
+    }
+    if(s.conv==='multi'){
+      [s.convCode,s.convCode2].filter(Boolean).forEach(code=>{
+        convVals+=`\t\t<TranslationValue>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<IsDynamic>false</IsDynamic>
+\t\t\t<Key1>${escXml(s.code)}</Key1>
+\t\t\t<Key2 xsi:nil="true"/>
+\t\t\t<Key3 xsi:nil="true"/>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t\t<TranslationTypeId>11131</TranslationTypeId>
+\t\t\t<Value>${escXml(code)}</Value>
+\t\t</TranslationValue>\n`;
+      });
+    }
+  });
+
+  // Status config blocks
+  const builtinSXml=DEFAULT_STATUSES.filter(s=>s.included).flatMap(s=>{
+    const activeSubs=s.selectedSubs||s.sub;
+    return activeSubs.map(sub=>`\t\t<CustomerShipmentStatusConfig>
+\t\t\t<LoadActivityTypeId>${s.type}</LoadActivityTypeId>
+\t\t\t<LoadActivitySubTypeId>${sub}</LoadActivitySubTypeId>
+\t\t\t<CustomerShipmentStatusTypeId>5</CustomerShipmentStatusTypeId>
+\t\t</CustomerShipmentStatusConfig>`);
+  }).join('\n');
+  const customSXml=customStatuses.filter(s=>s.code&&s.type).flatMap(s=>{
+    const subs=s.sub.split(',').map(v=>v.trim()).filter(Boolean);
+    return(subs.length?subs:['0']).map(sub=>`\t\t<CustomerShipmentStatusConfig>
+\t\t\t<LoadActivityTypeId>${s.type}</LoadActivityTypeId>
+\t\t\t<LoadActivitySubTypeId>${sub}</LoadActivitySubTypeId>
+\t\t\t<CustomerShipmentStatusTypeId>5</CustomerShipmentStatusTypeId>
+\t\t</CustomerShipmentStatusConfig>`);
+  }).join('\n');
+  const statusXml=[builtinSXml,customSXml].filter(Boolean).join('\n');
+
+  const refsXml=refs.filter(r=>r.code&&r.name).map(r=>`\t\t<References>
+\t\t\t<RefTypeID>${r.refTypeId}</RefTypeID>
+\t\t\t<RefTypeName>${escXml(r.name)}</RefTypeName>
+\t\t\t<EDICode>${escXml(r.code)}</EDICode>
+\t\t\t<RefTypeIsPublic>${r.isPublic}</RefTypeIsPublic>
+\t\t</References>`).join('\n');
+
+  const invoiceBlock=include210
+    ?`\t<CustomerInvoiceConfigList>
+\t\t<CustomerInvoiceConfig>
+\t\t\t<MasterCustId>${escXml(custId)}</MasterCustId>
+\t\t\t<CustId>${escXml(custId)}</CustId>
+\t\t\t<CustomerInvoiceTypeId>1</CustomerInvoiceTypeId>
+\t\t</CustomerInvoiceConfig>
+\t</CustomerInvoiceConfigList>`
+    :`\t<CustomerInvoiceConfigList>
+\t<!--   -->
+\t<!--  Enable only if the client has requested EDI 210 Invoices  -->
+\t<!--   -->
+\t<!-- <CustomerInvoiceConfig>
+\t\t\t<MasterCustId>[CustID]</MasterCustId>
+\t\t\t<CustId>[CustID]</CustId>
+\t\t\t<CustomerInvoiceTypeId>1</CustomerInvoiceTypeId>
+\t\t</CustomerInvoiceConfig> -->
+\t</CustomerInvoiceConfigList>`;
+
+  const statusBlock=include214
+    ?`\t<CustomerShipmentStatusConfigList>
+${statusXml}
+\t</CustomerShipmentStatusConfigList>`
+    :`\t<CustomerShipmentStatusConfigList>\n\t</CustomerShipmentStatusConfigList>`;
+
+  return`<?xml version="1.0" encoding="utf-8"?>
+<EDIConfiguration xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+\t<EDICustomerList>
+\t\t<EDICustomer>
+\t\t\t<CustomerId>${escXml(eNumber)}</CustomerId>
+\t\t\t<Active>true</Active>
+\t\t\t<LocationMatchPrefix>${escXml(clientName)}</LocationMatchPrefix>
+\t\t\t<CreatedByGuid>cefbcf91-09c0-4f0d-99bc-17153c8fbd77</CreatedByGuid>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t\t<RecStatus>0</RecStatus>
+\t\t\t<CustomerOrigin>false</CustomerOrigin>
+\t\t\t<RefAutoMap>false</RefAutoMap>
+\t\t\t<CustomerLoadStatus>1</CustomerLoadStatus>
+\t\t\t<IsUpdateEnabled>false</IsUpdateEnabled>
+\t\t\t<SetPickDates>true</SetPickDates>
+\t\t\t<SetAccessorials>false</SetAccessorials>
+\t\t</EDICustomer>
+\t</EDICustomerList>
+\t<TranslationTypeList>
+\t\t<TranslationType>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<Key1XPath xsi:nil="true"/>
+\t\t\t<Key2XPath xsi:nil="true"/>
+\t\t\t<Key3XPath xsi:nil="true"/>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t\t<TranslationName>TranslationCustomerIdLookup</TranslationName>
+\t\t\t<TranslationTypeId>765</TranslationTypeId>
+\t\t</TranslationType>
+${extraTypes}\t</TranslationTypeList>
+\t<TranslationValueList>
+\t\t<TranslationValue>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<IsDynamic>false</IsDynamic>
+\t\t\t<Key1>${escXml(custId)}</Key1>
+\t\t\t<Key2 xsi:nil="true"/>
+\t\t\t<Key3 xsi:nil="true"/>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t\t<TranslationTypeId>765</TranslationTypeId>
+\t\t\t<Value>${escXml(custId)}</Value>
+\t\t</TranslationValue>
+\t\t<TranslationValue>
+\t\t\t<TranslationTypeId>20</TranslationTypeId>
+\t\t\t<Key1>${escXml(clientName)}</Key1>
+\t\t\t<Key2>0</Key2>
+\t\t\t<Key3>0</Key3>
+\t\t\t<Value>${escXml(eNumber)}</Value>
+\t\t\t<IsDynamic>0</IsDynamic>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t</TranslationValue>${include214?`
+\t\t<TranslationValue>
+\t\t\t<TranslationTypeId>29</TranslationTypeId>
+\t\t\t<Key1>${escXml(eNumber)}</Key1>
+\t\t\t<Key2>0</Key2>
+\t\t\t<Key3>0</Key3>
+\t\t\t<Value>${escXml(clientName)}</Value>
+\t\t\t<IsDynamic>0</IsDynamic>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t</TranslationValue>`:''}${include210?`
+\t\t<TranslationValue>
+\t\t\t<CreatedBy>105581</CreatedBy>
+\t\t\t<IsDynamic>false</IsDynamic>
+\t\t\t<Key1>${escXml(eNumber)}</Key1>
+\t\t\t<Key2 xsi:nil="true"/>
+\t\t\t<Key3 xsi:nil="true"/>
+\t\t\t<ModifiedBy>105581</ModifiedBy>
+\t\t\t<TranslationTypeId>778</TranslationTypeId>
+\t\t\t<Value>${escXml(clientName)}</Value>
+\t\t</TranslationValue>`:''}
+${convVals}\t</TranslationValueList>
+${invoiceBlock}
+\t<CustomerEdiConfigurationList>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>AcceptRejectLoadsEnabled</ConfigurationKey>
+\t\t\t<ConfigurationValue>${acceptReject}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>AllowCancelledBOLReCreate</ConfigurationKey>
+\t\t\t<ConfigurationValue>${allowBol}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>${equipKey}</ConfigurationKey>
+\t\t\t<ConfigurationValue>${equipValue}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>LTLLoadStatus</ConfigurationKey>
+\t\t\t<ConfigurationValue>ORDERED</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>ShipmentLookupField</ConfigurationKey>
+\t\t\t<ConfigurationValue>Load BOL #</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>ShipmentLookupFieldId</ConfigurationKey>
+\t\t\t<ConfigurationValue>4</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>StopCodeTranslationName</ConfigurationKey>
+\t\t\t<ConfigurationValue/>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>TLLoadStatus</ConfigurationKey>
+\t\t\t<ConfigurationValue>ORDERED</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>TransferTruckEnabled</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>ValidateNMFCAndSub</ConfigurationKey>
+\t\t\t<ConfigurationValue>1</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>SendEmailTo</ConfigurationKey>
+\t\t\t<ConfigurationValue>${escXml(emailStr)}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>PoolShipmentEnabled</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>ItemMatchField</ConfigurationKey>
+\t\t\t<ConfigurationValue/>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>LoadIDReferenceQualifier</ConfigurationKey>
+\t\t\t<ConfigurationValue/>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>LiveUpdateEnabled</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>ItemMatchrequired</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>ItemLookup</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>LowestCostRateEnabled</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+${isLtlLoad?`\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>CreatedByRole</ConfigurationKey>
+\t\t\t<ConfigurationValue>2</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>1</EDIDocumentId>
+\t\t\t<ConfigurationKey>CreatedByUserRoleId</ConfigurationKey>
+\t\t\t<ConfigurationValue>201</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+`:''}\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>2</EDIDocumentId>
+\t\t\t<ConfigurationKey>DefaultTenderType</ConfigurationKey>
+\t\t\t<ConfigurationValue>${tenderType}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>2</EDIDocumentId>
+\t\t\t<ConfigurationKey>DefaultCargoValue</ConfigurationKey>
+\t\t\t<ConfigurationValue>${cargoValue}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>DefaultOutboundStatusSCAC</ConfigurationKey>
+\t\t\t<ConfigurationValue>${escXml(carrierScac)}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>TLDeliveryDateMilesPerDay</ConfigurationKey>
+\t\t\t<ConfigurationValue>${milesPerDay}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>SCACFromReferences</ConfigurationKey>
+\t\t\t<ConfigurationValue/>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>ShowLoadActivityNotes</ConfigurationKey>
+\t\t\t<ConfigurationValue>${showLAN}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>IsSendCustomerIdEnabled</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>SendStopSequenceCode</ConfigurationKey>
+\t\t\t<ConfigurationValue>${blujay_sendStopSeq?'1':''}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>IsLoadSummaryEnabled</ConfigurationKey>
+\t\t\t<ConfigurationValue>1</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>IsSendCarrierNameEnabled</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>TotalCostAsReference</ConfigurationKey>
+\t\t\t<ConfigurationValue/>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>IsMultiStatus</ConfigurationKey>
+\t\t\t<ConfigurationValue>${isMultiStatus}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>TriggerAllCDStatuses</ConfigurationKey>
+\t\t\t<ConfigurationValue>${blujay_triggerCD?'1':''}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>TriggerAllD1Statuses</ConfigurationKey>
+\t\t\t<ConfigurationValue>${blujay_triggerD1?'1':''}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>4</EDIDocumentId>
+\t\t\t<ConfigurationKey>TriggerAllX1Statuses</ConfigurationKey>
+\t\t\t<ConfigurationValue>${blujay_triggerX1?'1':''}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>6</EDIDocumentId>
+\t\t\t<ConfigurationKey>SendDistance</ConfigurationKey>
+\t\t\t<ConfigurationValue>${sendDistance}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>6</EDIDocumentId>
+\t\t\t<ConfigurationKey>UsePackagingQty</ConfigurationKey>
+\t\t\t<ConfigurationValue>0</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>6</EDIDocumentId>
+\t\t\t<ConfigurationKey>IncludeLoadItems</ConfigurationKey>
+\t\t\t<ConfigurationValue>1</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>6</EDIDocumentId>
+\t\t\t<ConfigurationKey>SoldToPartyReference</ConfigurationKey>
+\t\t\t<ConfigurationValue/>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>8</EDIDocumentId>
+\t\t\t<ConfigurationKey>LoadResponseBOLNumberId</ConfigurationKey>
+\t\t\t<ConfigurationValue>4</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t\t<CustomerEDIConfiguration>
+\t\t\t<EDIDocumentId>8</EDIDocumentId>
+\t\t\t<ConfigurationKey>MultipleReferencesIn990</ConfigurationKey>
+\t\t\t<ConfigurationValue>${multiRefs}</ConfigurationValue>
+\t\t</CustomerEDIConfiguration>
+\t</CustomerEdiConfigurationList>
+${statusBlock}
+\t<TransactionProviderList>
+\t</TransactionProviderList>
+\t<TransactionProviderActionList>
+\t</TransactionProviderActionList>
+\t<ReferencesList>
+${refsXml}
+\t</ReferencesList>
+</EDIConfiguration>`;
+}
+
+function escXml(str){return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');}
+
+function generateConfig(){
+  const c=document.getElementById('clientName').value.trim();
+  const e=document.getElementById('eNumber').value.trim();
+  const u=document.getElementById('custId').value.trim();
+  if(!c||!e||!u){showNotif('Fill in Client Name, E-Number, Customer ID','error');return;}
+  downloadXml(); showNotif('[OK] XML downloaded!','success');
+}
+function downloadXml(){
+  const cn=document.getElementById('clientName').value.trim()||'ClientName';
+  const en=document.getElementById('eNumber').value.trim()||'EXXXX';
+  const cu=document.getElementById('custId').value.trim()||'CUSTID';
+  const xml=buildXml({clientName:cn,eNumber:en,custId:cu});
+  const fn=updateFilename();
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));
+  a.download=fn; a.click();
+}
+function showNotif(msg,type){
+  const n=document.getElementById('notif');
+  n.textContent=msg; n.className='notif '+type; n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'),3000);
+}
+function toggle214Section(checked){
+  const ids=['card214Main','card214Custom','card214Doc4'];
+  ids.forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.style.display=checked?'':'none';
+  });
+  liveUpdate();
+}
+function toggleBlujaySection(checked){
+  const el=document.getElementById('cardBlujay');
+  if(el) el.style.display=checked?'':'none';
+  if(!checked){
+    ['blujay_sendStopSeq','blujay_triggerCD','blujay_triggerD1','blujay_triggerX1']
+      .forEach(id=>{const cb=document.getElementById(id);if(cb)cb.checked=false;});
+  }
+  liveUpdate();
+}
+</script>
+</body>
+</html>
